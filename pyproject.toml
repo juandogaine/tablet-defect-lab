@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tablet-defect-lab"
+version = "0.1.0"
+description = "Synthetic tablet defect images and CNN resolution experiments, for teaching and research."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "juandogaine" }]
+requires-python = ">=3.10"
+dependencies = [
+    "tensorflow>=2.22",
+    "numpy",
+    "matplotlib",
+    "seaborn",
+    "pillow",
+    "scikit-learn",
+]
+keywords = ["computer vision", "defect detection", "synthetic data", "cnn", "education"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+]
+
+[project.urls]
+Repository = "https://github.com/juandogaine/sentez_veri_seti_2"
+
+[project.scripts]
+tablet-defect-lab = "tablet_defect_lab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -16,23 +16,49 @@ jobs:
           python-version: "3.14"
           cache: pip
 
-      - name: Paketleri kur
-        run: pip install -r requirements.txt
+      - name: Install
+        run: |
+          pip install -r requirements.txt
+          pip install .
 
-      - name: Kısa eğitim (1 epoch, 32x32, küçük veri seti)
+      - name: Generate a small synthetic dataset
+        run: tablet-defect-lab generate --out "$RUNNER_TEMP/dataset" --images-per-class 12
+
+      - name: Refuse to overwrite a folder it did not create
+        run: |
+          mkdir -p "$RUNNER_TEMP/real/Normal" && echo x > "$RUNNER_TEMP/real/Normal/a.png"
+          if tablet-defect-lab generate --out "$RUNNER_TEMP/real"; then
+            echo "generate overwrote a folder it did not create"; exit 1
+          fi
+          test -f "$RUNNER_TEMP/real/Normal/a.png"
+
+      - name: Short training run (32x32, 1 epoch)
         run: >
-          python sentez_veri_seti_2.py
-          --sizes 32 --epochs 1 --images-per-class 12 --no-show
+          tablet-defect-lab train
+          --sizes 32 --epochs 1 --images-per-class 12
           --data-dir "$RUNNER_TEMP/dataset" --out-dir "$RUNNER_TEMP/out"
 
-      - name: Kaydedilen modelle tahmin
+      - name: Evaluate the saved model
         run: >
-          python tahmin_et.py --model "$RUNNER_TEMP/out/models/cnn_32.keras"
+          tablet-defect-lab train --sizes 32 --use-saved --images-per-class 12
+          --data-dir "$RUNNER_TEMP/dataset" --out-dir "$RUNNER_TEMP/out"
+
+      - name: Predict with the saved model
+        run: >
+          tablet-defect-lab predict --model "$RUNNER_TEMP/out/models/cnn_32.keras"
           "$RUNNER_TEMP/dataset/Normal/Normal_000.png"
           "$RUNNER_TEMP/dataset/Speckled/Speckled_000.png"
 
-      - name: Çıktıları kontrol et
+      - name: Check outputs
         run: |
-          for f in ornek_gorseller.png wahrheitsmatrix_32.png yanlis_tahminler_32.png models/cnn_32.keras; do
-            test -s "$RUNNER_TEMP/out/$f" || { echo "Eksik çıktı: $f"; exit 1; }
+          for f in sample_images.png confusion_matrix_32.png misclassified_32.png models/cnn_32.keras; do
+            test -s "$RUNNER_TEMP/out/$f" || { echo "Missing output: $f"; exit 1; }
           done
+
+      - name: Python API
+        run: |
+          python -c "
+          import tablet_defect_lab as t
+          print(t.__version__, t.CLASSES)
+          assert t.dataset_status('$RUNNER_TEMP/dataset', 12) == 'synthetic'
+          "

@@ -1,51 +1,127 @@
-# Tablet kusur sınıflandırma: 224x224 ve 64x64 karşılaştırması
+# Tablet Defect Lab
 
 [![Test](https://github.com/juandogaine/sentez_veri_seti_2/actions/workflows/test.yml/badge.svg)](https://github.com/juandogaine/sentez_veri_seti_2/actions/workflows/test.yml)
-[![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Sentetik tablet görsellerini beş sınıfa ayıran bir CNN modeli. Aynı model iki farklı giriş çözünürlüğünde (224x224 ve 64x64) eğitilir ve test kümesinde karşılaştırılır.
+*[Türkçe](README.tr.md)*
 
-| Sınıf | Açıklama |
+A small teaching and research tool for image classification:
+
+- **Generate** synthetic images of pharmaceutical tablets with five kinds of surface defects, with controlled randomness.
+- **Train** the same CNN at several input resolutions and **compare** how resolution affects which defects can be seen.
+- **Predict** the class of new images with a saved model.
+
+| Class | Description |
 |---|---|
-| Normal | Kusursuz tablet |
-| Cracked | Yüzeyde çatlak çizgisi |
-| Chipped | Kenardan kopmuş parça |
-| Discolored | Sarımsı renk bozulması |
-| Speckled | Yüzeyde koyu lekeler |
+| Normal | Defect-free tablet |
+| Cracked | A crack line across the surface |
+| Chipped | A piece broken off the rim |
+| Discolored | Yellowish discoloration |
+| Speckled | Small dark speckles on the surface |
 
-## Sonuçlar
+![Sample images](docs/results/sample_images.png)
 
-Test kümesi: 150 görsel, sınıf başına 30.
+> **Not for real quality control.** The models here are trained on synthetic images only. They are meant for learning and experimentation, not for inspecting real products.
 
-| Çözünürlük | Doğruluk | Macro F1 | Yanlış tahmin |
-|---|---|---|---|
-| 224x224 | %100 | 1,000 | 0 / 150 |
-| 64x64 | %98,67 | 0,987 | 2 / 150 |
+## Installation
 
-| 224x224 | 64x64 |
-|---|---|
-| ![224x224 karmaşıklık matrisi](wahrheitsmatrix_224.png) | ![64x64 karmaşıklık matrisi](wahrheitsmatrix_64.png) |
+```bash
+git clone https://github.com/juandogaine/sentez_veri_seti_2.git
+cd sentez_veri_seti_2
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt   # exact versions used for the results below
+pip install .
+```
 
-64x64’teki iki hata da gerçekte **Chipped** olan tabletlerin **Normal** sanılması. Aynı görseller 224x224’te doğru biliniyor; hata düşük çözünürlükten kaynaklanıyor.
+Tested with Python 3.14.3 on macOS and Linux.
 
-![64x64 yanlış tahminler](yanlis_tahminler_64.png)
+## Quick start
 
-Hata payı bilerek %1,3’te bırakıldı. Ayarlar yalnızca doğrulama kümesine göre yapıldı; test kümesi en sonda bir kez kullanıldı.
+```bash
+# Generate a synthetic dataset (200 images per class) in ./dataset
+tablet-defect-lab generate
 
-## Veri seti
+# Train and compare 224x224 and 64x64 (about 15 minutes on a laptop CPU)
+tablet-defect-lab train
 
-Kod, `dataset/` klasöründe gerçek veri bulamazsa sınıf başına 200 sentetik görsel üretir. Tabletin konumu, boyutu ve rengi, ışık ve gürültü, çatlağın şekli, kırığın yeri ve leke sayısı her görselde farklıdır.
+# Classify images with the trained 224x224 model
+tablet-defect-lab predict my_tablet.png
+```
 
-![Örnek görseller](ornek_gorseller.png)
+`train` generates the dataset itself if `./dataset` does not exist, so the first step is optional. You can also run the tool as `python -m tablet_defect_lab`.
 
-Veri, sınıf dengesi korunarak bölünür: 700 eğitim, 150 doğrulama, 150 test görseli.
+## Commands
 
-### Gerçek veriyle kullanmak
+### `tablet-defect-lab generate`
 
-Görselleri sınıf adlarıyla klasörlere koyun:
+| Option | Default | Description |
+|---|---|---|
+| `--out` | `dataset` | Output folder |
+| `--images-per-class` | `200` | Images per class |
+| `--seed` | `42` | Random seed (same seed, same images) |
+| `--overwrite` | | Replace the folder even if it was not created by this tool |
+
+The tool never deletes a non-empty folder it did not create, unless you pass `--overwrite`.
+
+### `tablet-defect-lab train`
+
+| Option | Default | Description |
+|---|---|---|
+| `--sizes` | `224 64` | Input resolutions to compare |
+| `--epochs` | `150` | Maximum epochs; early stopping usually ends sooner |
+| `--batch-size` | `16` | Batch size |
+| `--seed` | `42` | Random seed |
+| `--data-dir` | `dataset` | Dataset folder |
+| `--images-per-class` | `200` | Images per class if a synthetic dataset is generated |
+| `--out-dir` | `outputs` | Folder for figures and models |
+| `--show` | | Also open each figure in a window |
+| `--no-save-model` | | Do not save the trained models |
+| `--use-saved` | | Evaluate saved models instead of training, where they exist |
+
+Outputs in `--out-dir`:
+
+- `sample_images.png`: six images per class
+- `confusion_matrix_<size>.png`: confusion matrix on the test set
+- `misclassified_<size>.png`: the misclassified test images
+- `models/cnn_<size>.keras`: the trained models
+
+Example: a finer resolution sweep
+
+```bash
+tablet-defect-lab train --sizes 32 48 64 96 128 224
+```
+
+### `tablet-defect-lab predict`
+
+```bash
+tablet-defect-lab predict image1.png image2.png
+tablet-defect-lab predict --model outputs/models/cnn_64.keras image.png
+```
+
+Images are resized to the resolution the model was trained on.
+
+## Python API
+
+```python
+from tablet_defect_lab import generate_dataset, run_experiment, predict_images
+
+generate_dataset("dataset", images_per_class=200, seed=42)
+result = run_experiment(64, data_dir="dataset", out_dir="outputs")
+print(result["accuracy"], result["macro_f1"])
+
+for path, cls, prob in predict_images("outputs/models/cnn_64.keras", ["image.png"]):
+    print(path, cls, prob)
+```
+
+Other building blocks: `generate_tablet_image`, `dataset_status`, `ensure_dataset`, `load_images`, `load_split`, `build_cnn`, `CLASSES`.
+
+## Using your own images
+
+Put the images in one folder per class:
 
 ```
-dataset/
+my_data/
   Normal/
   Cracked/
   Chipped/
@@ -53,95 +129,62 @@ dataset/
   Speckled/
 ```
 
-Kod bu klasörleri bulursa sentetik veri üretmez, gerçek veriyi kullanır.
-
-## Kurulum ve çalıştırma
+and train on them:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python sentez_veri_seti_2.py
+tablet-defect-lab train --data-dir my_data
 ```
 
-Python 3.14.3 ile test edildi. Toplam süre bir dizüstü bilgisayarda yaklaşık 15 dakika (224x224 kısmı ~12 dakika).
+If the folder holds real data, no synthetic data is generated.
 
-Kod her karmaşıklık matrisinden sonra bir grafik penceresi açar; bir sonraki deneyin başlaması için pencereyi kapatın. Pencere açmadan çalıştırmak için `--no-show` kullanın.
+## Results
 
-### Seçenekler
+Synthetic dataset, 200 images per class, stratified split into 700 train / 150 validation / 150 test images (30 per class in the test set), seed 42.
 
-| Seçenek | Varsayılan | Açıklama |
-|---|---|---|
-| `--sizes` | `224 64` | Denenecek giriş çözünürlükleri |
-| `--epochs` | `150` | En fazla epoch sayısı (erken durdurma daha önce bitirebilir) |
-| `--batch-size` | `16` | Yığın boyutu |
-| `--images-per-class` | `200` | Sentetik veri üretilirse sınıf başına görsel sayısı |
-| `--seed` | `42` | Rastgele tohum |
-| `--data-dir` | `./dataset` | Veri klasörü |
-| `--out-dir` | betiğin klasörü | Görsellerin ve modellerin kaydedileceği klasör |
-| `--no-show` | | Grafik penceresi açma, yalnızca PNG kaydet |
-| `--no-save-model` | | Eğitilen modelleri kaydetme |
-| `--use-saved` | | Kaydedilmiş model varsa eğitmek yerine onu kullan |
+| Resolution | Accuracy | Macro F1 | Misclassified |
+|---|---|---|---|
+| 224x224 | 100% | 1.000 | 0 / 150 |
+| 64x64 | 98.67% | 0.987 | 2 / 150 |
 
-Örnekler:
+| 224x224 | 64x64 |
+|---|---|
+| ![224x224 confusion matrix](docs/results/confusion_matrix_224.png) | ![64x64 confusion matrix](docs/results/confusion_matrix_64.png) |
 
-```bash
-# Daha fazla çözünürlüğü karşılaştır, pencere açma
-python sentez_veri_seti_2.py --sizes 32 64 128 224 --no-show
+Both errors at 64x64 are **Chipped** tablets predicted as **Normal**. The same images are classified correctly at 224x224, so the errors come from the lower resolution.
 
-# Kaydedilmiş modellerle yalnızca değerlendirme yap (eğitim yok)
-python sentez_veri_seti_2.py --use-saved
-```
+![Misclassified at 64x64](docs/results/misclassified_64.png)
 
-### Çıktılar
-
-- `wahrheitsmatrix_<boyut>.png`: karmaşıklık matrisleri
-- `yanlis_tahminler_<boyut>.png`: yanlış tahmin edilen test görselleri
-- `ornek_gorseller.png`: her sınıftan örnek görseller
-- `models/cnn_<boyut>.keras`: eğitilen modeller (repoya eklenmez)
-
-### Tek görsel için tahmin
-
-Eğitilen modelle kendi görsellerinizi sınıflandırabilirsiniz:
-
-```bash
-python tahmin_et.py tablet1.png tablet2.png
-python tahmin_et.py --model models/cnn_64.keras tablet.png
-```
-
-Model, eğitildiği çözünürlüğü kendisi bilir; görsel otomatik olarak o boyuta getirilir.
-
-### Otomatik test
-
-Her gönderimde GitHub Actions kodu kısa bir denemeyle çalıştırır (32x32, 1 epoch, küçük veri seti) ve tahmin betiğini dener. Bu test yalnızca kodun hatasız çalıştığını kontrol eder; doğruluk ölçmez.
+The hyperparameters were chosen on the validation set only; the test set was used once, at the end. The 1.3% error at 64x64 was left as it is rather than tuned away on the test set.
 
 ## Model
 
-- 4 evrişim bloğu (224x224’te 5), her blokta Conv2D + ReLU + MaxPooling
-- Global ortalama ve global maksimum havuzlama birlikte (küçük, yerel kusurlar ortalamada kaybolmasın diye)
-- Dropout 0,3, Dense 128, softmax çıkış
-- Adam (öğrenme oranı 1e-3), en fazla 150 epoch
-- EarlyStopping (sabır 20, en iyi ağırlıklar geri yüklenir) ve ReduceLROnPlateau
+- 4 convolution blocks (5 for inputs of 128x128 and up), each Conv2D + ReLU + MaxPooling
+- Global average and global max pooling together, so that small, local defects are not averaged away
+- Dropout 0.3, Dense 128, softmax output
+- Adam (learning rate 1e-3), up to 150 epochs
+- EarlyStopping (patience 20, best weights restored) and ReduceLROnPlateau
 
-## Orijinal koddan değişiklikler
+### Known issue: BatchNormalization
 
-İlk sürüm iki çözünürlükte de %7,1 doğruluk veriyordu; model her test görseline “Normal” diyordu. Bulunan sorunlar:
+With TensorFlow 2.22, Keras 3.16 and Python 3.14, a version of this model with BatchNormalization reached about 83% accuracy on the training images in training mode but only about 32% on the same images in inference mode. Random augmentation layers (flip, rotation, zoom) also stopped the model from learning Normal / Cracked / Chipped. Both are therefore left out. This may be specific to that setup.
 
-| Sorun | Etkisi | Çözüm |
+## History
+
+The project started as a single script whose model predicted “Normal” for every test image (7.1% accuracy at both resolutions). The problems found and fixed:
+
+| Problem | Effect | Fix |
 |---|---|---|
-| Veri artırma bloğu ilk kullanımda 224x224’e kilitleniyordu | 64x64 deneyi hata verip duruyordu | Blok her model için yeniden oluşturuldu, sonra kaldırıldı |
-| Veri her epoch’ta yeniden karıştırılıyordu | Eğitim, doğrulama ve test kümeleri birbirine karışıyordu | Tek seferlik, sınıf dengeli bölme |
-| 4 sınıfta aynı görsel 60 kez üretiliyordu | Test görselleri eğitim görsellerinin kopyasıydı | Her görseli farklı üreten yeni veri üreteci |
-| BatchNormalization tahmin modunda çöküyordu | Aynı veride eğitim modunda %83, tahmin modunda %32 doğruluk | BatchNormalization kaldırıldı |
+| The augmentation block locked to 224x224 on first use | The 64x64 experiment crashed | Rebuilt per model, later removed |
+| Data was reshuffled every epoch before `take`/`skip` | Train, validation and test sets mixed | One fixed, stratified split |
+| Four classes were 60 copies of one image | Test images were copies of training images | New generator, every image different |
+| BatchNormalization collapsed in inference mode | Results changed from run to run | BatchNormalization removed |
 
-Veri artırma (flip, döndürme, yakınlaştırma) da bu kurulumda tahmin modunu bozduğu için kaldırıldı. BatchNormalization sorunu bu kuruluma (TensorFlow 2.22, Keras 3.16, Python 3.14) özgü olabilir.
+The commit history shows each step.
 
-Değişikliklerin adım adım geçmişi commit’lerde.
+## Limitations
 
-## Sınırlar
+All results are on synthetic data. Accuracy on real tablet photos would very likely be lower.
 
-Sonuçlar sentetik veri üzerindedir. Gerçek tablet fotoğraflarında doğruluk büyük ihtimalle daha düşük olur.
-
-## Lisans
+## License
 
 [MIT](LICENSE)

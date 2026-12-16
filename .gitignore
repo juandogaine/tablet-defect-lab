@@ -1,18 +1,25 @@
-# Python sanal ortamı ve önbellek
+# Python virtual environment and caches
 .venv/
 __pycache__/
 *.pyc
 
-# Kodun ürettiği sentetik veri seti (her çalıştırmada yeniden üretilebilir)
+# Packaging
+build/
+dist/
+*.egg-info/
+
+# Generated synthetic dataset (recreated by `tablet-defect-lab generate` / `train`)
 dataset/
 
-# Çalıştırma kayıtları ve yerel yedekler
+# Training outputs and trained models (recreated by `tablet-defect-lab train`)
+outputs/
+models/
+
+# Logs and local backups
 *.log
 *_onceki.py
+.smoke/
 
-# Editör ve sistem dosyaları
+# Editor and OS files
 .vscode/
 .DS_Store
-
-# Eğitilen modeller (sentez_veri_seti_2.py yeniden üretir)
-models/

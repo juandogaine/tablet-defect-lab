@@ -1,4 +1,5 @@
-# Python 3.14.3 ile test edildi
+# Exact versions the published results were produced with (Python 3.14.3).
+# Install with:  pip install -r requirements.txt && pip install .
 tensorflow==2.22.0
 keras==3.16.0
 numpy==2.5.5
