@@ -3,7 +3,7 @@
 [![Test](https://github.com/juandogaine/sentez_veri_seti_2/actions/workflows/test.yml/badge.svg)](https://github.com/juandogaine/sentez_veri_seti_2/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-*[Türkçe](README.tr.md)*
+*[Turkish](README.tr.md)*
 
 A small teaching and research tool for image classification:
 
