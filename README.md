@@ -1,6 +1,6 @@
 # Tablet Defect Lab
 
-[![Test](https://github.com/juandogaine/sentez_veri_seti_2/actions/workflows/test.yml/badge.svg)](https://github.com/juandogaine/sentez_veri_seti_2/actions/workflows/test.yml)
+[![Test](https://github.com/juandogaine/tablet-defect-lab/actions/workflows/test.yml/badge.svg)](https://github.com/juandogaine/tablet-defect-lab/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 *[Turkish](README.tr.md)*
@@ -26,8 +26,8 @@ A small teaching and research tool for image classification:
 ## Installation
 
 ```bash
-git clone https://github.com/juandogaine/sentez_veri_seti_2.git
-cd sentez_veri_seti_2
+git clone https://github.com/juandogaine/tablet-defect-lab.git
+cd tablet-defect-lab
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt   # exact versions used for the results below

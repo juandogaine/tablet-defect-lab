@@ -28,7 +28,7 @@ classifiers = [
 ]
 
 [project.urls]
-Repository = "https://github.com/juandogaine/sentez_veri_seti_2"
+Repository = "https://github.com/juandogaine/tablet-defect-lab"
 
 [project.scripts]
 tablet-defect-lab = "tablet_defect_lab.cli:main"
