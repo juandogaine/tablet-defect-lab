@@ -13,3 +13,6 @@ dataset/
 # Editör ve sistem dosyaları
 .vscode/
 .DS_Store
+
+# Eğitilen modeller (sentez_veri_seti_2.py yeniden üretir)
+models/

@@ -1,0 +1,38 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Paketleri kur
+        run: pip install -r requirements.txt
+
+      - name: Kısa eğitim (1 epoch, 32x32, küçük veri seti)
+        run: >
+          python sentez_veri_seti_2.py
+          --sizes 32 --epochs 1 --images-per-class 12 --no-show
+          --data-dir "$RUNNER_TEMP/dataset" --out-dir "$RUNNER_TEMP/out"
+
+      - name: Kaydedilen modelle tahmin
+        run: >
+          python tahmin_et.py --model "$RUNNER_TEMP/out/models/cnn_32.keras"
+          "$RUNNER_TEMP/dataset/Normal/Normal_000.png"
+          "$RUNNER_TEMP/dataset/Speckled/Speckled_000.png"
+
+      - name: Çıktıları kontrol et
+        run: |
+          for f in ornek_gorseller.png wahrheitsmatrix_32.png yanlis_tahminler_32.png models/cnn_32.keras; do
+            test -s "$RUNNER_TEMP/out/$f" || { echo "Eksik çıktı: $f"; exit 1; }
+          done

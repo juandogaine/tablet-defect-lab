@@ -1,5 +1,8 @@
 # Tablet kusur sınıflandırma: 224x224 ve 64x64 karşılaştırması
 
+[![Test](https://github.com/juandogaine/sentez_veri_seti_2/actions/workflows/test.yml/badge.svg)](https://github.com/juandogaine/sentez_veri_seti_2/actions/workflows/test.yml)
+[![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-blue.svg)](LICENSE)
+
 Sentetik tablet görsellerini beş sınıfa ayıran bir CNN modeli. Aynı model iki farklı giriş çözünürlüğünde (224x224 ve 64x64) eğitilir ve test kümesinde karşılaştırılır.
 
 | Sınıf | Açıklama |
@@ -63,17 +66,54 @@ python sentez_veri_seti_2.py
 
 Python 3.14.3 ile test edildi. Toplam süre bir dizüstü bilgisayarda yaklaşık 15 dakika (224x224 kısmı ~12 dakika).
 
-Kod her karmaşıklık matrisinden sonra `plt.show()` ile bir grafik penceresi açar; bir sonraki deneyin başlaması için pencereyi kapatın. Pencere açılmadan çalıştırmak için:
+Kod her karmaşıklık matrisinden sonra bir grafik penceresi açar; bir sonraki deneyin başlaması için pencereyi kapatın. Pencere açmadan çalıştırmak için `--no-show` kullanın.
+
+### Seçenekler
+
+| Seçenek | Varsayılan | Açıklama |
+|---|---|---|
+| `--sizes` | `224 64` | Denenecek giriş çözünürlükleri |
+| `--epochs` | `150` | En fazla epoch sayısı (erken durdurma daha önce bitirebilir) |
+| `--batch-size` | `16` | Yığın boyutu |
+| `--images-per-class` | `200` | Sentetik veri üretilirse sınıf başına görsel sayısı |
+| `--seed` | `42` | Rastgele tohum |
+| `--data-dir` | `./dataset` | Veri klasörü |
+| `--out-dir` | betiğin klasörü | Görsellerin ve modellerin kaydedileceği klasör |
+| `--no-show` | | Grafik penceresi açma, yalnızca PNG kaydet |
+| `--no-save-model` | | Eğitilen modelleri kaydetme |
+| `--use-saved` | | Kaydedilmiş model varsa eğitmek yerine onu kullan |
+
+Örnekler:
 
 ```bash
-MPLBACKEND=Agg python sentez_veri_seti_2.py
+# Daha fazla çözünürlüğü karşılaştır, pencere açma
+python sentez_veri_seti_2.py --sizes 32 64 128 224 --no-show
+
+# Kaydedilmiş modellerle yalnızca değerlendirme yap (eğitim yok)
+python sentez_veri_seti_2.py --use-saved
 ```
 
-Çalıştırma şu dosyaları üretir:
+### Çıktılar
 
-- `wahrheitsmatrix_224.png`, `wahrheitsmatrix_64.png`: karmaşıklık matrisleri
-- `yanlis_tahminler_224.png`, `yanlis_tahminler_64.png`: yanlış tahmin edilen test görselleri
+- `wahrheitsmatrix_<boyut>.png`: karmaşıklık matrisleri
+- `yanlis_tahminler_<boyut>.png`: yanlış tahmin edilen test görselleri
 - `ornek_gorseller.png`: her sınıftan örnek görseller
+- `models/cnn_<boyut>.keras`: eğitilen modeller (repoya eklenmez)
+
+### Tek görsel için tahmin
+
+Eğitilen modelle kendi görsellerinizi sınıflandırabilirsiniz:
+
+```bash
+python tahmin_et.py tablet1.png tablet2.png
+python tahmin_et.py --model models/cnn_64.keras tablet.png
+```
+
+Model, eğitildiği çözünürlüğü kendisi bilir; görsel otomatik olarak o boyuta getirilir.
+
+### Otomatik test
+
+Her gönderimde GitHub Actions kodu kısa bir denemeyle çalıştırır (32x32, 1 epoch, küçük veri seti) ve tahmin betiğini dener. Bu test yalnızca kodun hatasız çalıştığını kontrol eder; doğruluk ölçmez.
 
 ## Model
 
@@ -101,3 +141,7 @@ Değişikliklerin adım adım geçmişi commit’lerde.
 ## Sınırlar
 
 Sonuçlar sentetik veri üzerindedir. Gerçek tablet fotoğraflarında doğruluk büyük ihtimalle daha düşük olur.
+
+## Lisans
+
+[MIT](LICENSE)

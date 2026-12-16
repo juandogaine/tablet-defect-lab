@@ -1,7 +1,39 @@
 import os
 import json
 import shutil
+import argparse
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def parse_args():
+    p = argparse.ArgumentParser(
+        description="Tablet kusur sınıflandırma: aynı CNN'i farklı çözünürlüklerde eğitip karşılaştırır.")
+    p.add_argument("--sizes", type=int, nargs="+", default=[224, 64],
+                   help="Denenecek giriş çözünürlükleri (varsayılan: 224 64)")
+    p.add_argument("--epochs", type=int, default=150, help="En fazla epoch sayısı (varsayılan: 150)")
+    p.add_argument("--batch-size", type=int, default=16, help="Yığın boyutu (varsayılan: 16)")
+    p.add_argument("--images-per-class", type=int, default=200,
+                   help="Sentetik veri üretilirse sınıf başına görsel sayısı (varsayılan: 200)")
+    p.add_argument("--seed", type=int, default=42, help="Rastgele tohum (varsayılan: 42)")
+    p.add_argument("--data-dir", default=os.path.join(SCRIPT_DIR, "dataset"),
+                   help="Veri klasörü (varsayılan: ./dataset)")
+    p.add_argument("--out-dir", default=SCRIPT_DIR,
+                   help="Görsellerin ve modellerin kaydedileceği klasör (varsayılan: betiğin klasörü)")
+    p.add_argument("--no-show", action="store_true",
+                   help="Grafik penceresi açma; grafikleri yalnızca PNG olarak kaydet")
+    p.add_argument("--no-save-model", action="store_true", help="Eğitilen modelleri kaydetme")
+    p.add_argument("--use-saved", action="store_true",
+                   help="Kaydedilmiş model varsa eğitmek yerine onu kullan")
+    return p.parse_args()
+
+
+ARGS = parse_args()
+
 import numpy as np
+import matplotlib
+if ARGS.no_show:
+    matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import seaborn as sns
 from PIL import Image, ImageDraw, ImageFilter
@@ -11,17 +43,19 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import classification_report, confusion_matrix, f1_score, accuracy_score
 
 # Tekrarlanabilirlik için sabit tohum
-SEED = 42
+SEED = ARGS.seed
 os.environ["PYTHONHASHSEED"] = str(SEED)
 np.random.seed(SEED)
 tf.random.set_seed(SEED)
 tf.keras.utils.set_random_seed(SEED)
 
 CLASSES = ["Normal", "Cracked", "Chipped", "Discolored", "Speckled"]
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(SCRIPT_DIR, "dataset")
+DATA_DIR = os.path.abspath(ARGS.data_dir)
+OUT_DIR = os.path.abspath(ARGS.out_dir)
+MODEL_DIR = os.path.join(OUT_DIR, "models")
+os.makedirs(OUT_DIR, exist_ok=True)
 USE_SYNTHETIC_IF_MISSING = True  # Gerçek veri klasörün yoksa True kalsın
-IMAGES_PER_CLASS = 200
+IMAGES_PER_CLASS = ARGS.images_per_class
 SYNTH_VERSION = 2  # Üreteç değişince eski sentetik veri otomatik yenilenir
 MARKER = os.path.join(DATA_DIR, ".synthetic.json")
 
@@ -134,7 +168,7 @@ else:
     print("Mevcut veri seti kullanılıyor:", DATA_DIR)
 
 
-def save_sample_grid(per_class=6, path=os.path.join(SCRIPT_DIR, "ornek_gorseller.png")):
+def save_sample_grid(per_class=6, path=os.path.join(OUT_DIR, "ornek_gorseller.png")):
     """Her sınıftan birkaç görseli tek bir tabloda kaydeder (satır = sınıf)."""
     fig, axes = plt.subplots(len(CLASSES), per_class, figsize=(per_class * 1.6, len(CLASSES) * 1.75))
     for r, c in enumerate(CLASSES):
@@ -156,7 +190,7 @@ def save_sample_grid(per_class=6, path=os.path.join(SCRIPT_DIR, "ornek_gorseller
 
 def save_misclassified(X, y_true, y_pred, img_size, max_show=20):
     """Yanlış tahmin edilen test görsellerini başlıklarıyla birlikte kaydeder."""
-    path = os.path.join(SCRIPT_DIR, f"yanlis_tahminler_{img_size}.png")
+    path = os.path.join(OUT_DIR, f"yanlis_tahminler_{img_size}.png")
     wrong = np.flatnonzero(y_true != y_pred)
     if len(wrong) == 0:
         fig, ax = plt.subplots(figsize=(6, 2))
@@ -244,20 +278,29 @@ def run_experiment(img_size, epochs=150, batch_size=16):
     (X_tr, y_tr), (X_val, y_val), (X_te, y_te) = load_split(img_size)
     print(f"Bölme: {len(y_tr)} eğitim / {len(y_val)} doğrulama / {len(y_te)} test görseli")
 
-    model = build_cnn(img_size, num_classes=len(CLASSES))
-    cbs = [
-        callbacks.EarlyStopping(monitor="val_loss", patience=20, restore_best_weights=True),
-        callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=6, min_lr=1e-5),
-    ]
-    model.fit(
-        X_tr, y_tr,
-        validation_data=(X_val, y_val),
-        epochs=epochs,
-        batch_size=batch_size,
-        shuffle=True,
-        callbacks=cbs,
-        verbose=2,
-    )
+    model_path = os.path.join(MODEL_DIR, f"cnn_{img_size}.keras")
+    if ARGS.use_saved and os.path.exists(model_path):
+        print("Kaydedilmiş model kullanılıyor:", model_path)
+        model = tf.keras.models.load_model(model_path)
+    else:
+        model = build_cnn(img_size, num_classes=len(CLASSES))
+        cbs = [
+            callbacks.EarlyStopping(monitor="val_loss", patience=20, restore_best_weights=True),
+            callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=6, min_lr=1e-5),
+        ]
+        model.fit(
+            X_tr, y_tr,
+            validation_data=(X_val, y_val),
+            epochs=epochs,
+            batch_size=batch_size,
+            shuffle=True,
+            callbacks=cbs,
+            verbose=2,
+        )
+        if not ARGS.no_save_model:
+            os.makedirs(MODEL_DIR, exist_ok=True)
+            model.save(model_path)
+            print("Model kaydedildi:", model_path)
 
     y_true = y_te
     y_pred = np.argmax(model.predict(X_te, verbose=0), axis=1)
@@ -286,8 +329,11 @@ def run_experiment(img_size, epochs=150, batch_size=16):
     plt.xlabel("Vorhergesagte Klasse")
     plt.ylabel("Tatsächliche Klasse")
     plt.tight_layout()
-    plt.savefig(os.path.join(SCRIPT_DIR, f"wahrheitsmatrix_{img_size}.png"), dpi=150)
-    plt.show()
+    plt.savefig(os.path.join(OUT_DIR, f"wahrheitsmatrix_{img_size}.png"), dpi=150)
+    if ARGS.no_show:
+        plt.close()
+    else:
+        plt.show()
 
     return {
         "img_size": img_size,
@@ -298,11 +344,10 @@ def run_experiment(img_size, epochs=150, batch_size=16):
     }
 
 
-res_224 = run_experiment(224)
-res_64 = run_experiment(64)
+results = [run_experiment(s, epochs=ARGS.epochs, batch_size=ARGS.batch_size) for s in ARGS.sizes]
 
 print("\n=== ÖZET KARŞILAŞTIRMA ===")
-for r in [res_224, res_64]:
+for r in results:
     print(
         f"{r['img_size']}x{r['img_size']} -> Accuracy: {r['accuracy']*100:.2f}%, "
         f"Macro F1: {r['macro_f1']:.3f}, Weighted F1: {r['weighted_f1']:.3f}"
