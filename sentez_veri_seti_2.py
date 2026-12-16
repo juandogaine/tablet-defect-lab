@@ -66,24 +66,30 @@ if not has_real_data:
 
 
 # Data Augmentation bloğu
-data_augmentation = tf.keras.Sequential([
-    layers.RandomFlip("horizontal_and_vertical"),
-    layers.RandomRotation(0.15),
-    layers.RandomZoom(0.1),
-], name="data_augmentation")
+# (Her model için yeniden oluşturulur; tek bir global blok ilk kullanımda
+#  224x224'e kilitlenip 64x64 modelinde hata veriyordu.)
+def make_data_augmentation():
+    return tf.keras.Sequential([
+        layers.RandomFlip("horizontal_and_vertical"),
+        layers.RandomRotation(0.15),
+        layers.RandomZoom(0.1),
+    ], name="data_augmentation")
 
 
 def build_cnn(img_size, num_classes=5):
     inputs = layers.Input(shape=(img_size, img_size, 3))
     x = layers.Rescaling(1.0 / 255.0)(inputs)
-    x = data_augmentation(x)
+    # Veri artırma kaldırıldı: açıkken model Normal/Cracked/Chipped sınıflarını ayıramıyordu
+    # x = make_data_augmentation()(x)
 
     for filters in [32, 64, 128]:
         x = layers.Conv2D(filters, (3, 3), padding="same", activation="relu")(x)
-        x = layers.BatchNormalization()(x)
+        # momentum=0.9: küçük veri setinde tahmin sırasındaki ortalamalar daha hızlı otursun
+        x = layers.BatchNormalization(momentum=0.9)(x)
         x = layers.MaxPooling2D((2, 2))(x)
 
-    x = layers.Flatten()(x)
+    # Flatten yerine GAP: 224x224'te ~12.8M parametrelik Dense katmanını önler
+    x = layers.GlobalAveragePooling2D()(x)
     x = layers.Dropout(0.4)(x)
     x = layers.Dense(128, activation="relu")(x)
     outputs = layers.Dense(num_classes, activation="softmax")(x)
@@ -97,7 +103,7 @@ def build_cnn(img_size, num_classes=5):
     return model
 
 
-def run_experiment(img_size, epochs=12, batch_size=16):
+def run_experiment(img_size, epochs=30, batch_size=16):
     print(f"\n================ ÇÖZÜNÜRLÜK: {img_size}x{img_size} ================")
     full_ds = tf.keras.utils.image_dataset_from_directory(
         DATA_DIR,
@@ -105,20 +111,25 @@ def run_experiment(img_size, epochs=12, batch_size=16):
         label_mode="int",
         class_names=CLASSES,
         image_size=(img_size, img_size),
-        batch_size=batch_size,
-        shuffle=True,
-        seed=SEED,
+        batch_size=None,
+        shuffle=False,
     )
 
-    total_batches = tf.data.experimental.cardinality(full_ds).numpy()
-    val_batches = max(1, int(0.15 * total_batches))
-    test_batches = max(1, int(0.15 * total_batches))
-    train_batches = max(1, total_batches - val_batches - test_batches)
+    # Görseller bir kez, sabit tohumla karıştırılır; böylece eğitim/doğrulama/test
+    # kümeleri her epoch'ta değişip birbirine karışmaz.
+    n_total = int(tf.data.experimental.cardinality(full_ds).numpy())
+    full_ds = full_ds.shuffle(n_total, seed=SEED, reshuffle_each_iteration=False)
+    n_val = int(0.15 * n_total)
+    n_test = int(0.15 * n_total)
+    n_train = n_total - n_val - n_test
+    print(f"Bölme: {n_train} eğitim / {n_val} doğrulama / {n_test} test görseli")
 
-    train_ds = full_ds.take(train_batches).prefetch(tf.data.AUTOTUNE)
-    rest_ds = full_ds.skip(train_batches)
-    val_ds = rest_ds.take(val_batches).prefetch(tf.data.AUTOTUNE)
-    test_ds = rest_ds.skip(val_batches).prefetch(tf.data.AUTOTUNE)
+    train_ds = (full_ds.take(n_train)
+                .shuffle(n_train, seed=SEED)
+                .batch(batch_size).prefetch(tf.data.AUTOTUNE))
+    rest_ds = full_ds.skip(n_train)
+    val_ds = rest_ds.take(n_val).batch(batch_size).prefetch(tf.data.AUTOTUNE)
+    test_ds = rest_ds.skip(n_val).batch(batch_size).prefetch(tf.data.AUTOTUNE)
 
     model = build_cnn(img_size, num_classes=len(CLASSES))
     history = model.fit(train_ds, validation_data=val_ds, epochs=epochs, verbose=1)
@@ -155,6 +166,7 @@ def run_experiment(img_size, epochs=12, batch_size=16):
     plt.xlabel("Vorhergesagte Klasse")
     plt.ylabel("Tatsächliche Klasse")
     plt.tight_layout()
+    plt.savefig(os.path.join(os.path.dirname(os.path.abspath(__file__)), f"wahrheitsmatrix_{img_size}.png"), dpi=150)
     plt.show()
 
     return {
@@ -166,8 +178,8 @@ def run_experiment(img_size, epochs=12, batch_size=16):
     }
 
 
-res_224 = run_experiment(224, epochs=12, batch_size=16)
-res_64 = run_experiment(64, epochs=12, batch_size=16)
+res_224 = run_experiment(224, epochs=30, batch_size=16)
+res_64 = run_experiment(64, epochs=30, batch_size=16)
 
 print("\n=== ÖZET KARŞILAŞTIRMA ===")
 for r in [res_224, res_64]:
