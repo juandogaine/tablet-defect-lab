@@ -1,0 +1,15 @@
+# Python sanal ortamı ve önbellek
+.venv/
+__pycache__/
+*.pyc
+
+# Kodun ürettiği sentetik veri seti (her çalıştırmada yeniden üretilebilir)
+dataset/
+
+# Çalıştırma kayıtları ve yerel yedekler
+*.log
+*_onceki.py
+
+# Editör ve sistem dosyaları
+.vscode/
+.DS_Store

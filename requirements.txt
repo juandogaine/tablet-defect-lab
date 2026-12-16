@@ -1,0 +1,8 @@
+# Python 3.14.3 ile test edildi
+tensorflow==2.22.0
+keras==3.16.0
+numpy==2.5.5
+matplotlib==3.11.2
+seaborn==0.13.2
+pillow==13.0.0
+scikit-learn==1.10.0
